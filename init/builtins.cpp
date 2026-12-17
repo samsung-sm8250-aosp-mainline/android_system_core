@@ -791,6 +791,15 @@ static int MakeSymlink(const std::string& target, const std::string& linkpath) {
 
 static Result<void> do_symlink(const BuiltinArguments& args) {
     if (MakeSymlink(args[1], args[2]) < 0) {
+        if (errno == EEXIST && StartsWith(args[2], "/config/usb_gadget/")) {
+            struct stat link, target;
+            if (lstat(args[2].c_str(), &link) == 0 && S_ISLNK(link.st_mode) &&
+                stat(args[2].c_str(), &link) == 0 && stat(args[1].c_str(), &target) == 0 &&
+                link.st_dev == target.st_dev && link.st_ino == target.st_ino) {
+                return {};
+            }
+            errno = EEXIST;
+        }
         // The symlink builtin is often used to create symlinks for older devices to be backwards
         // compatible with new paths, therefore we skip reporting this error.
         return ErrnoErrorIgnoreEnoent() << "symlink() failed";
